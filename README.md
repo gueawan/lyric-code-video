@@ -1,4 +1,3 @@
-[Uploading README.md…]()
 # lyric-code-video
 
 An agent skill and deterministic 60fps renderer for building vertical (9:16) lyric-code videos in a 3D IDE style. Song lyrics are typed inside a code editor over animated per-lyric SVG wallpapers, with spring-physics macro camera tracking, 3D extruded pop-out active lines, mirrored glass reflections, and original audio synchronization.
