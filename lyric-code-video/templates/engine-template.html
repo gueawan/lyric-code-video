@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=720, height=1280, initial-scale=1.0" />
+<title>Shape of My Heart — Silky Macro 3D 60fps</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 720px;
+    height: 1280px;
+    overflow: hidden;
+    background: #03040a;
+    font-family: 'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+    color: #eef4ff;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: relative;
+    width: 720px;
+    height: 1280px;
+    overflow: hidden;
+    background: #03040a;
+  }
+
+  #ambient-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Deep cinema depth-of-field vignette matching the steep macro reference */
+  #dof-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg,
+        rgba(2, 3, 8, 0.96) 0%,
+        rgba(2, 3, 8, 0.66) 19%,
+        rgba(2, 3, 8, 0.06) 36%,
+        rgba(2, 3, 8, 0.00) 50%,
+        rgba(2, 3, 8, 0.10) 65%,
+        rgba(2, 3, 8, 0.78) 84%,
+        rgba(2, 3, 8, 0.98) 100%),
+      radial-gradient(ellipse at 50% 50%, transparent 44%, rgba(2, 3, 8, 0.78) 100%);
+  }
+
+  #fx-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    pointer-events: none;
+  }
+
+  #song-pill {
+    position: absolute;
+    top: 34px;
+    left: 26px;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 15px;
+    border-radius: 8px;
+    background: rgba(8, 11, 22, 0.84);
+    border: 1px solid rgba(148, 184, 255, 0.22);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    font-weight: 600;
+    color: #dbeafe;
+  }
+  #song-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+  }
+
+  #scene-pill {
+    position: absolute;
+    top: 34px;
+    right: 26px;
+    z-index: 12;
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: rgba(8, 11, 22, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 9.5px;
+    letter-spacing: 1.1px;
+    color: rgba(203, 213, 225, 0.82);
+    text-transform: uppercase;
+  }
+
+  /* Steep Low-Angle 3D Macro Perspective (matches Tiktok_7714949302124088596_1080P.mp4) */
+  #camera-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    perspective: 520px;
+    perspective-origin: 50% 47%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #camera-rig {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  #ide {
+    width: 980px;
+    border-radius: 14px;
+    background: transparent;
+    border: 1px solid rgba(148, 184, 255, 0.22);
+    box-shadow:
+      0 40px 110px rgba(0, 0, 0, 0.88),
+      0 0 65px rgba(56, 189, 248, 0.10);
+    overflow: visible;
+    transform-style: preserve-3d;
+    position: relative;
+  }
+
+  /* Clipped Wallpaper Container pushed back in Z-space for real 3D parallax */
+  #wallpaper-clip {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    background: #060913;
+    overflow: hidden;
+    z-index: 0;
+    pointer-events: none;
+    transform: translateZ(-18px) scale(1.04);
+  }
+
+  /* Animated SVG Wallpaper directly behind code */
+  #wallpaper-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  #wallpaper-veil {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(5, 8, 18, 0.48) 0%, rgba(5, 8, 18, 0.32) 50%, rgba(5, 8, 18, 0.58) 100%);
+  }
+
+  .ide-foreground {
+    position: relative;
+    z-index: 2;
+    transform-style: preserve-3d;
+  }
+
+  .titlebar {
+    height: 36px;
+    background: rgba(6, 9, 18, 0.88);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-size: 11px;
+    color: #8b9bb4;
+  }
+  .dots { display: flex; gap: 7px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r { background: #ff5f56; }
+  .dot.y { background: #ffbd2e; }
+  .dot.g { background: #27c93f; }
+  .title-center { letter-spacing: 0.4px; color: #b8c7e0; font-weight: 500; }
+  .title-right { display: flex; align-items: center; gap: 8px; }
+  .badge-ts {
+    font-size: 9.5px; padding: 2px 7px; border-radius: 4px;
+    background: rgba(56, 189, 248, 0.14); color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+  }
+  .btn-run {
+    font-size: 9.5px; padding: 2px 8px; border-radius: 4px;
+    background: rgba(52, 211, 153, 0.16); color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.30);
+  }
+
+  .ide-body {
+    display: flex;
+    min-height: 470px;
+    transform-style: preserve-3d;
+  }
+
+  .sidebar {
+    width: 158px;
+    background: rgba(5, 8, 16, 0.72);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 12px 10px;
+    font-size: 10.5px;
+    color: #7c8da8;
+    flex-shrink: 0;
+  }
+  .sb-head { font-size: 9px; letter-spacing: 1.4px; color: #53647f; margin-bottom: 10px; }
+  .sb-item {
+    padding: 4px 6px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .sb-item.indent1 { padding-left: 14px; }
+  .sb-item.indent2 { padding-left: 22px; }
+  .sb-item.active {
+    background: rgba(56, 189, 248, 0.16);
+    color: #e2e8f0;
+    border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+  .ic-ts { color: #38bdf8; font-weight: 700; font-size: 9.5px; }
+  .ic-dts { color: #a78bfa; font-weight: 700; font-size: 9px; }
+  .ic-json { color: #fbbf24; font-weight: 700; font-size: 9.5px; }
+  .ic-md { color: #60a5fa; font-weight: 700; font-size: 9.5px; }
+  .ic-spec { color: #34d399; font-weight: 700; font-size: 9.5px; }
+
+  .editor-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: visible;
+    transform-style: preserve-3d;
+  }
+
+  .tabs {
+    height: 32px;
+    display: flex;
+    background: rgba(6, 9, 18, 0.74);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 10.5px;
+  }
+  .tab {
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #64748b;
+    border-right: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .tab.active {
+    background: rgba(12, 18, 36, 0.80);
+    color: #f1f5f9;
+    border-top: 2px solid #38bdf8;
+  }
+  .tab-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; margin-left: 4px;
+  }
+
+  .breadcrumbs {
+    height: 24px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 9.5px;
+    color: #64748b;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    background: rgba(6, 9, 18, 0.42);
+  }
+  .breadcrumbs .fn { color: #fbbf24; font-weight: 600; }
+
+  .codelens {
+    padding: 8px 14px 2px 54px;
+    font-size: 9.5px;
+    color: #64748b;
+    display: flex;
+    gap: 12px;
+  }
+  .codelens span.hl { color: #94a3b8; }
+
+  .code-area {
+    padding: 6px 14px 32px 0;
+    font-size: 16.5px;
+    line-height: 34px;
+    position: relative;
+    flex: 1;
+    transform-style: preserve-3d;
+  }
+
+  #code-lines {
+    transform-style: preserve-3d;
+  }
+
+  /* Smooth gliding active-line highlight bar on the editor floor */
+  #active-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 34px;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.26) 0%, rgba(56, 189, 248, 0.10) 62%, transparent 100%);
+    box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.22), inset 0 -1px 0 rgba(125, 211, 252, 0.14);
+    transform: translateZ(1px);
+  }
+  #active-bar::before {
+    content: '';
+    position: absolute;
+    left: 42px;
+    top: 2px;
+    bottom: 2px;
+    width: 3px;
+    border-radius: 2px;
+    background: #38bdf8;
+    box-shadow: 0 0 12px #38bdf8;
+  }
+
+  /* Continuous 60fps Gliding Caret floating at 3D front face */
+  #floating-caret {
+    position: absolute;
+    width: 4px;
+    height: 23px;
+    border-radius: 1.5px;
+    background: #fef9c3;
+    box-shadow:
+      0 0 12px #fde047,
+      0 0 26px #38bdf8,
+      -10px 0 18px rgba(253, 224, 71, 0.55);
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  .code-line-wrap {
+    position: relative;
+    z-index: 2;
+    transform-style: preserve-3d;
+  }
+
+  .code-line {
+    display: flex;
+    align-items: center;
+    height: 34px;
+    padding-right: 14px;
+    position: relative;
+    white-space: pre;
+    transform-style: preserve-3d;
+  }
+
+  /* 3D Extruded Text Stack for Elevated Active Line */
+  .extrude-stack {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    transform-style: preserve-3d;
+  }
+  .extrude-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: inline-flex;
+    align-items: center;
+    white-space: pre;
+    pointer-events: none;
+    user-select: none;
+  }
+  .extrude-shadow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: inline-flex;
+    align-items: center;
+    white-space: pre;
+    pointer-events: none;
+    color: rgba(2, 4, 12, 0.85) !important;
+    filter: blur(4px);
+    opacity: 0.78;
+  }
+  .extrude-shadow * {
+    color: rgba(2, 4, 12, 0.85) !important;
+    text-shadow: none !important;
+  }
+  .extrude-wall {
+    filter: brightness(0.38) saturate(1.4);
+  }
+  .extrude-wall * {
+    text-shadow: none !important;
+  }
+  .extrude-wall .diag {
+    opacity: 0 !important;
+  }
+  .extrude-shadow .diag {
+    opacity: 0 !important;
+  }
+  .extrude-front {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    transform-style: preserve-3d;
+  }
+
+  /* Mirrored glass reflection directly on the editor floor beneath the elevated active line */
+  #active-reflection {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 24px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    white-space: pre;
+    transform: translateZ(1px) scaleY(-1);
+    opacity: 0.30;
+    filter: blur(0.7px);
+    mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.88) 100%);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.88) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Smooth per-character entrance span */
+  .ch-new {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+
+  .glitch-jolt {
+    text-shadow: -2.5px 0 rgba(251, 113, 133, 0.9), 2.5px 0 rgba(56, 189, 248, 0.9);
+  }
+  .ghost-echo {
+    text-shadow: 0 0 14px rgba(192, 132, 252, 0.85), 6px 0 8px rgba(56, 189, 248, 0.45), -6px 0 8px rgba(244, 114, 182, 0.45);
+  }
+
+  .ln {
+    width: 44px;
+    text-align: right;
+    padding-right: 14px;
+    color: #475569;
+    font-size: 11.5px;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .ln.active { color: #bae6fd; font-weight: 700; }
+
+  .gutter-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    position: absolute;
+    left: 9px;
+    opacity: 0;
+  }
+  .gutter-dot.warn { background: #fbbf24; box-shadow: 0 0 7px #fbbf24; opacity: 1; }
+  .gutter-dot.err  { background: #fb7185; box-shadow: 0 0 7px #fb7185; opacity: 1; }
+  .gutter-dot.ok   { background: #34d399; box-shadow: 0 0 8px #34d399; opacity: 1; }
+
+  .code-content {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+  }
+
+  /* Cinema Syntax Colors */
+  .kw   { color: #c084fc; text-shadow: 0 0 14px rgba(192,132,252,0.45); font-weight: 600; }
+  .fn   { color: #60a5fa; text-shadow: 0 0 14px rgba(96,165,250,0.45); font-weight: 600; }
+  .id   { color: #f1f5f9; }
+  .prop { color: #38bdf8; text-shadow: 0 0 10px rgba(56,189,248,0.35); }
+  .type { color: #22d3ee; font-style: italic; text-shadow: 0 0 12px rgba(34,211,238,0.35); }
+  .str  { color: #fde047; text-shadow: 0 0 14px rgba(253,224,71,0.45); font-weight: 600; }
+  .op   { color: #94a3b8; }
+  .cm   { color: #64748b; font-style: italic; }
+  .heart-glow {
+    color: #f472b6;
+    text-shadow: 0 0 14px rgba(244,114,182,0.95), 0 0 28px rgba(56,189,248,0.65);
+    font-weight: 700;
+  }
+
+  .squig-warn {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: #fbbf24;
+    text-underline-offset: 4px;
+  }
+  .squig-err {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: #fb7185;
+    text-underline-offset: 4px;
+  }
+
+  .inlay {
+    display: inline-block;
+    font-size: 10.5px;
+    padding: 0 5px;
+    margin: 0 3px 0 1px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.20);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    line-height: 18px;
+    vertical-align: middle;
+  }
+
+  .diag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 12px;
+    padding: 1px 9px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    line-height: 19px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .diag.warn {
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde047;
+  }
+  .diag.err {
+    background: rgba(251, 113, 133, 0.18);
+    border: 1px solid rgba(251, 113, 133, 0.50);
+    color: #fda4af;
+  }
+  .diag.ok {
+    background: rgba(52, 211, 153, 0.18);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #6ee7b7;
+    box-shadow: 0 0 16px rgba(52, 211, 153, 0.35);
+  }
+  .diag.blame {
+    background: transparent;
+    border: none;
+    color: rgba(148, 163, 184, 0.65);
+    font-style: italic;
+    font-size: 10.5px;
+    margin-left: 14px;
+  }
+
+  #spark-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9;
+    overflow: visible;
+  }
+
+  #popup-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    transform-style: preserve-3d;
+    transform: translateZ(36px);
+  }
+
+  .ac-box {
+    position: absolute;
+    width: 280px;
+    background: rgba(10, 14, 28, 0.96);
+    border: 1px solid rgba(96, 165, 250, 0.42);
+    border-radius: 8px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78), 0 0 22px rgba(56, 189, 248, 0.18);
+    overflow: hidden;
+    font-size: 11px;
+  }
+  .ac-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    color: #cbd5e1;
+  }
+  .ac-row.sel {
+    background: rgba(56, 189, 248, 0.26);
+    color: #ffffff;
+  }
+  .ac-row .left { display: flex; align-items: center; gap: 7px; }
+  .ac-row .tag { font-size: 9.5px; color: #7c8da8; }
+  .ac-foot {
+    padding: 4px 10px;
+    font-size: 9px;
+    color: #64748b;
+    background: rgba(6, 9, 18, 0.90);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .hover-box {
+    position: absolute;
+    width: 400px;
+    background: rgba(10, 14, 28, 0.96);
+    border: 1px solid rgba(244, 114, 182, 0.45);
+    border-radius: 8px;
+    padding: 8px 11px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75), 0 0 24px rgba(244, 114, 182, 0.22);
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+  .hover-sig { color: #93c5fd; margin-bottom: 3px; }
+  .hover-doc { color: #94a3b8; font-size: 10px; }
+
+  #terminal {
+    background: rgba(5, 8, 16, 0.92);
+    border-top: 1px solid rgba(56, 189, 248, 0.24);
+    overflow: hidden;
+    height: 0px;
+    opacity: 0;
+  }
+  .term-tabs {
+    display: flex;
+    gap: 16px;
+    padding: 7px 14px 5px;
+    font-size: 9.5px;
+    letter-spacing: 0.9px;
+    color: #64748b;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .term-tabs .active { color: #38bdf8; border-bottom: 1.5px solid #38bdf8; padding-bottom: 3px; }
+  .term-body {
+    padding: 10px 14px 12px;
+    font-size: 10.5px;
+    line-height: 1.65;
+    color: #94a3b8;
+  }
+  .term-cmd { color: #e2e8f0; }
+  .term-prompt { color: #38bdf8; }
+  .term-ok { color: #34d399; }
+  .term-accent { color: #f472b6; }
+
+  .statusbar {
+    height: 22px;
+    background: rgba(6, 9, 18, 0.92);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 9.5px;
+    color: #64748b;
+  }
+  .statusbar .sb-group { display: flex; gap: 12px; }
+  .statusbar .branch { color: #38bdf8; }
+
+  #lyric-caption {
+    position: absolute;
+    bottom: 58px;
+    left: 32px;
+    right: 32px;
+    z-index: 12;
+    text-align: center;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: rgba(241, 245, 249, 0.92);
+    text-shadow: 0 2px 18px rgba(56, 189, 248, 0.5), 0 0 28px rgba(244, 114, 182, 0.35);
+  }
+  #progress-bar-wrap {
+    position: absolute;
+    bottom: 26px;
+    left: 48px;
+    right: 48px;
+    height: 3px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.12);
+    z-index: 12;
+    overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #38bdf8, #c084fc, #f472b6);
+    box-shadow: 0 0 12px #f472b6;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="ambient-backdrop" viewBox="0 0 720 1280" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="outer-aura" cx="50%" cy="48%" r="58%">
+        <stop id="outer-aura-c" offset="0%" stop-color="#38bdf8" stop-opacity="0.24" />
+        <stop offset="100%" stop-color="#03040a" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+    <rect width="720" height="1280" fill="url(#outer-aura)" />
+  </svg>
+
+  <div id="song-pill">
+    <span id="song-dot"></span>
+    <span>BACKSTREET BOYS — SHAPE OF MY HEART</span>
+  </div>
+  <div id="scene-pill">01 · ORIGIN</div>
+
+  <div id="camera-wrap">
+    <div id="camera-rig">
+      <div id="ide">
+        <!-- CLIPPED WALLPAPER IN DEEP Z-SPACE FOR REAL 3D PARALLAX -->
+        <div id="wallpaper-clip">
+        <!-- ANIMATED SVG WALLPAPER DIRECTLY BEHIND THE CODE -->
+        <svg id="wallpaper-svg" viewBox="0 0 980 660" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="wp-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="6" result="b" />
+              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <radialGradient id="wp-bg-grad" cx="55%" cy="48%" r="65%">
+              <stop id="wp-c1" offset="0%" stop-color="#1d4ed8" stop-opacity="0.58" />
+              <stop id="wp-c2" offset="55%" stop-color="#0f172a" stop-opacity="0.76" />
+              <stop offset="100%" stop-color="#050711" stop-opacity="0.96" />
+            </radialGradient>
+            <linearGradient id="wp-heart-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="50%" stop-color="#c084fc" />
+              <stop offset="100%" stop-color="#f472b6" />
+            </linearGradient>
+            <linearGradient id="wp-gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde047" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+            <linearGradient id="wp-spot-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#fde047" stop-opacity="0.45" />
+              <stop offset="65%" stop-color="#fb7185" stop-opacity="0.14" />
+              <stop offset="100%" stop-color="#050711" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+
+          <rect width="980" height="660" fill="url(#wp-bg-grad)" />
+          <g id="wp-particles"></g>
+
+          <!-- SCENE 0: Origin Compass -->
+          <g id="wp-scene-0" opacity="0">
+            <g id="w0-wrap" transform="translate(550, 265)" filter="url(#wp-glow)">
+              <circle r="210" fill="none" stroke="url(#wp-gold-grad)" stroke-width="1.6" stroke-dasharray="10 12" opacity="0.55" />
+              <circle id="w0-ring" r="155" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="36 14" opacity="0.6" />
+              <circle r="92" fill="none" stroke="#fde047" stroke-width="1.3" opacity="0.45" />
+              <line x1="0" y1="-228" x2="0" y2="-175" stroke="#fde047" stroke-width="2.5" />
+              <line x1="0" y1="175" x2="0" y2="228" stroke="#38bdf8" stroke-width="2" />
+              <line x1="-228" y1="0" x2="-175" y2="0" stroke="#38bdf8" stroke-width="2" />
+              <line x1="175" y1="0" x2="228" y2="0" stroke="#38bdf8" stroke-width="2" />
+              <g id="w0-needle">
+                <polygon points="0,-135 16,0 0,24 -16,0" fill="#fde047" opacity="0.88" />
+                <polygon points="0,135 16,0 0,-24 -16,0" fill="#38bdf8" opacity="0.55" />
+                <circle r="8" fill="#fff" />
+              </g>
+            </g>
+            <path d="M 160,540 C 320,420 420,380 550,265 C 670,150 770,180 930,90" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="9 10" opacity="0.45" />
+            <path d="M 180,140 C 340,240 440,210 550,265 C 690,340 780,460 940,540" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="9 10" opacity="0.42" />
+          </g>
+
+          <!-- SCENE 1: Sacred Heart + ECG -->
+          <g id="wp-scene-1" opacity="0">
+            <g id="w1-heart" transform="translate(565, 290)" filter="url(#wp-glow)">
+              <circle id="w1-sonar" r="140" fill="none" stroke="#f472b6" stroke-width="2.2" opacity="0.65" />
+              <circle r="225" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="14 10" opacity="0.45" />
+              <path d="M 0,155 C -22,130 -195,32 -195,-66 C -195,-142 -132,-185 -74,-185 C -32,-185 -6,-160 0,-134 C 6,-160 32,-185 74,-185 C 132,-185 195,-142 195,-66 C 195,32 22,130 0,155 Z"
+                fill="rgba(244, 114, 182, 0.14)" stroke="url(#wp-heart-grad)" stroke-width="4.2" />
+              <polygon points="0,-132 -108,-108 -172,-48 0,148 172,-48 108,-108" fill="none" stroke="#7dd3fc" stroke-width="1.4" opacity="0.55" />
+              <polygon points="0,-56 -74,-48 0,68 74,-48" fill="rgba(56,189,248,0.14)" stroke="#f472b6" stroke-width="1.8" opacity="0.75" />
+            </g>
+            <path id="w1-ecg" d="M 140,460 L 380,460 L 415,432 L 445,482 L 485,355 L 525,530 L 560,420 L 592,460 L 960,460"
+              fill="none" stroke="url(#wp-heart-grad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#wp-glow)" />
+          </g>
+
+          <!-- SCENE 2: Rewind Clock -->
+          <g id="wp-scene-2" opacity="0">
+            <g id="w2-wrap" transform="translate(560, 300)" filter="url(#wp-glow)">
+              <circle r="215" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="6 12" opacity="0.6" />
+              <circle r="165" fill="rgba(167,139,250,0.06)" stroke="#60a5fa" stroke-width="2.5" opacity="0.65" />
+              <circle r="110" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="24 10" opacity="0.55" />
+              <path d="M -238,-32 A 240,240 0 0,1 180,-155" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.72" />
+              <polygon points="-238,-32 -255,-56 -222,-50" fill="#38bdf8" />
+              <line id="w2-hr" x1="0" y1="0" x2="0" y2="-92" stroke="#f1f5f9" stroke-width="4.5" stroke-linecap="round" />
+              <line id="w2-min" x1="0" y1="0" x2="112" y2="-44" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
+              <circle r="9" fill="#c084fc" />
+            </g>
+            <rect id="w2-scan" x="0" y="0" width="980" height="4" fill="#38bdf8" opacity="0.35" filter="url(#wp-glow)" />
+          </g>
+
+          <!-- SCENE 3: Shattering Loop -->
+          <g id="wp-scene-3" opacity="0">
+            <g id="w3-wrap" transform="translate(565, 310)" filter="url(#wp-glow)">
+              <path d="M -34,-12 C -105,-118 -248,-108 -248,0 C -248,108 -105,118 -34,12"
+                fill="none" stroke="#fb7185" stroke-width="5" stroke-linecap="round" opacity="0.82" />
+              <path d="M 34,-12 C 105,-118 248,-108 248,0 C 248,108 105,118 34,12"
+                fill="none" stroke="#c084fc" stroke-width="5" stroke-linecap="round" opacity="0.82" />
+              <polyline points="0,-135 -20,-55 18,-10 -22,48 10,135"
+                fill="none" stroke="#fde047" stroke-width="3.8" stroke-linejoin="round" />
+              <polygon id="w3-s1" points="-30,-56 -64,-90 -20,-88" fill="#fb7185" opacity="0.85" />
+              <polygon id="w3-s2" points="34,-44 78,-74 48,-22" fill="#fde047" opacity="0.85" />
+              <polygon id="w3-s3" points="-40,54 -84,84 -28,90" fill="#c084fc" opacity="0.85" />
+              <polygon id="w3-s4" points="38,48 82,78 26,84" fill="#fb7185" opacity="0.85" />
+            </g>
+          </g>
+
+          <!-- SCENE 4: Lunar Eclipse -->
+          <g id="wp-scene-4" opacity="0">
+            <g id="w4-wrap" transform="translate(570, 290)" filter="url(#wp-glow)">
+              <circle r="145" fill="#fde047" opacity="0.82" />
+              <circle id="w4-moon" cx="24" cy="-8" r="142" fill="#050712" />
+              <circle r="185" fill="none" stroke="#fde047" stroke-width="1.6" stroke-dasharray="8 16" opacity="0.45" />
+              <circle r="235" fill="none" stroke="#6366f1" stroke-width="1.4" opacity="0.4" />
+            </g>
+            <path id="w4-w1" d="M 100,470 Q 350,375 560,470 T 990,470" fill="none" stroke="#6366f1" stroke-width="3.2" opacity="0.65" />
+            <path id="w4-w2" d="M 100,520 Q 350,435 560,520 T 990,520" fill="none" stroke="#fde047" stroke-width="2" opacity="0.50" />
+          </g>
+
+          <!-- SCENE 5: Neon Heart + Racing ECG -->
+          <g id="wp-scene-5" opacity="0">
+            <g id="w5-heart" transform="translate(565, 310)" filter="url(#wp-glow)">
+              <circle r="215" fill="rgba(56,189,248,0.08)" stroke="#38bdf8" stroke-width="2" opacity="0.55" />
+              <path d="M 0,160 C -24,134 -202,34 -202,-68 C -202,-146 -136,-190 -76,-190 C -33,-190 -6,-164 0,-138 C 6,-164 33,-190 76,-190 C 136,-190 202,-146 202,-68 C 202,34 24,134 0,160 Z"
+                fill="rgba(56, 189, 248, 0.14)" stroke="url(#wp-heart-grad)" stroke-width="5" />
+              <path d="M 0,104 C -15,86 -134,22 -134,-45 C -134,-96 -90,-126 -50,-126 C -22,-126 -4,-108 0,-90 C 4,-108 22,-126 50,-126 C 90,-126 134,-96 134,-45 C 134,22 15,86 0,104 Z"
+                fill="rgba(244, 114, 182, 0.18)" stroke="#f472b6" stroke-width="2.6" />
+            </g>
+            <path id="w5-ecg" d="M 140,330 L 340,330 L 375,295 L 408,358 L 448,200 L 488,430 L 525,280 L 558,330 L 650,330 L 682,300 L 712,352 L 748,232 L 782,395 L 814,298 L 842,330 L 970,330"
+              fill="none" stroke="url(#wp-heart-grad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#wp-glow)" />
+          </g>
+
+          <!-- SCENE 6: Git Commit Constellation -->
+          <g id="wp-scene-6" opacity="0">
+            <g filter="url(#wp-glow)">
+              <path d="M 160,330 L 940,330" stroke="#38bdf8" stroke-width="3.2" opacity="0.7" />
+              <path d="M 280,330 C 350,330 370,210 450,210 L 690,210 C 760,210 780,330 850,330" fill="none" stroke="#c084fc" stroke-width="3" opacity="0.78" />
+              <path d="M 350,330 C 415,330 435,450 515,450 L 720,450" fill="none" stroke="#f472b6" stroke-width="2.6" stroke-dasharray="10 8" opacity="0.72" />
+              <circle cx="240" cy="330" r="11" fill="#38bdf8" />
+              <circle cx="350" cy="330" r="12" fill="#38bdf8" />
+              <circle cx="450" cy="210" r="11" fill="#c084fc" />
+              <circle cx="620" cy="210" r="12" fill="#c084fc" />
+              <circle cx="515" cy="450" r="11" fill="#f472b6" />
+              <circle cx="720" cy="450" r="12" fill="#fde047" />
+              <circle cx="850" cy="330" r="13" fill="#34d399" />
+            </g>
+          </g>
+
+          <!-- SCENE 7: Prism Light Refraction -->
+          <g id="wp-scene-7" opacity="0">
+            <g transform="translate(565, 330)" filter="url(#wp-glow)">
+              <line x1="-420" y1="45" x2="-82" y2="-16" stroke="#f1f5f9" stroke-width="4.5" opacity="0.82" />
+              <line x1="82" y1="-18" x2="420" y2="-115" stroke="#38bdf8" stroke-width="4" opacity="0.85" />
+              <line x1="82" y1="-2" x2="420" y2="-22" stroke="#c084fc" stroke-width="4" opacity="0.85" />
+              <line x1="82" y1="14" x2="420" y2="78" stroke="#f472b6" stroke-width="4" opacity="0.85" />
+              <line x1="82" y1="30" x2="420" y2="170" stroke="#fde047" stroke-width="3.5" opacity="0.78" />
+              <polygon points="0,-165 -158,118 158,118" fill="rgba(56,189,248,0.12)" stroke="#f1f5f9" stroke-width="3.5" stroke-linejoin="round" />
+              <polygon id="w7-inner" points="0,-98 -94,70 94,70" fill="rgba(192,132,252,0.16)" stroke="#c084fc" stroke-width="2.2" />
+            </g>
+          </g>
+
+          <!-- SCENE 8: Stage Spotlight & Strings -->
+          <g id="wp-scene-8" opacity="0">
+            <polygon points="565,0 180,660 950,660" fill="url(#wp-spot-grad)" />
+            <line x1="395" y1="0" x2="440" y2="560" stroke="#fb7185" stroke-width="1.8" stroke-dasharray="10 10" opacity="0.6" />
+            <line x1="565" y1="0" x2="565" y2="590" stroke="#fde047" stroke-width="2" stroke-dasharray="12 9" opacity="0.65" />
+            <line x1="735" y1="0" x2="690" y2="560" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="10 10" opacity="0.6" />
+            <circle cx="565" cy="340" r="120" fill="#050712" stroke="#fb7185" stroke-width="2.8" filter="url(#wp-glow)" opacity="0.88" />
+          </g>
+
+          <!-- SCENE 9: Grand Finale Crystalline Heart -->
+          <g id="wp-scene-9" opacity="0">
+            <g id="w9-rays" transform="translate(565, 315)" opacity="0.52" filter="url(#wp-glow)">
+              <line x1="0" y1="0" x2="-460" y2="-300" stroke="#38bdf8" stroke-width="2.6" />
+              <line x1="0" y1="0" x2="-240" y2="-360" stroke="#c084fc" stroke-width="2.4" />
+              <line x1="0" y1="0" x2="0" y2="-380" stroke="#fde047" stroke-width="2.6" />
+              <line x1="0" y1="0" x2="240" y2="-360" stroke="#f472b6" stroke-width="2.4" />
+              <line x1="0" y1="0" x2="460" y2="-300" stroke="#38bdf8" stroke-width="2.6" />
+              <line x1="0" y1="0" x2="-480" y2="180" stroke="#f472b6" stroke-width="2" />
+              <line x1="0" y1="0" x2="480" y2="180" stroke="#34d399" stroke-width="2" />
+            </g>
+            <g id="w9-heart" transform="translate(565, 315)" filter="url(#wp-glow)">
+              <circle id="w9-sonar" r="165" fill="none" stroke="#34d399" stroke-width="2.5" opacity="0.7" />
+              <circle r="245" fill="none" stroke="#f472b6" stroke-width="2" stroke-dasharray="16 10" opacity="0.55" />
+              <path d="M 0,168 C -24,142 -214,36 -214,-72 C -214,-154 -144,-200 -80,-200 C -35,-200 -6,-172 0,-144 C 6,-172 35,-200 80,-200 C 144,-200 214,-154 214,-72 C 214,36 24,142 0,168 Z"
+                fill="rgba(244, 114, 182, 0.18)" stroke="url(#wp-heart-grad)" stroke-width="5.2" />
+              <polygon points="0,-142 -118,-116 -190,-50 0,158 190,-50 118,-116" fill="none" stroke="#7dd3fc" stroke-width="1.6" opacity="0.7" />
+              <polygon points="0,-68 -80,-54 0,74 80,-54" fill="rgba(52, 211, 153, 0.20)" stroke="#34d399" stroke-width="2.2" opacity="0.9" />
+            </g>
+            <path id="w9-ecg" d="M 140,485 L 340,485 L 375,452 L 408,512 L 448,365 L 488,575 L 525,435 L 558,485 L 650,485 L 682,456 L 712,506 L 748,392 L 782,542 L 814,454 L 842,485 L 970,485"
+              fill="none" stroke="url(#wp-heart-grad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#wp-glow)" />
+          </g>
+        </svg>
+
+        <div id="wallpaper-veil"></div>
+        </div>
+
+        <div class="ide-foreground">
+          <div class="titlebar">
+            <div class="dots">
+              <span class="dot r"></span>
+              <span class="dot y"></span>
+              <span class="dot g"></span>
+            </div>
+            <div class="title-center">Shape_of_My_Heart.ts — BACKSTREET BOYS</div>
+            <div class="title-right">
+              <span class="badge-ts">TS 5.8 · 60fps</span>
+              <span class="btn-run">▶ Run</span>
+            </div>
+          </div>
+
+          <div class="ide-body">
+            <div class="sidebar">
+              <div class="sb-head">EXPLORER</div>
+              <div class="sb-item">▾ HEART_ENGINE</div>
+              <div class="sb-item indent1">▾ src</div>
+              <div class="sb-item indent2 active"><span class="ic-ts">TS</span> Shape_of_My_Heart.ts</div>
+              <div class="sb-item indent2"><span class="ic-dts">d.ts</span> heart.types.ts</div>
+              <div class="sb-item indent2"><span class="ic-json">{}</span> memories.json</div>
+              <div class="sb-item indent2"><span class="ic-md">M↓</span> darkness.md</div>
+              <div class="sb-item indent2"><span class="ic-spec">✓</span> vault.spec.ts</div>
+            </div>
+
+            <div class="editor-main">
+              <div class="tabs">
+                <div class="tab active"><span class="ic-ts">TS</span> Shape_of_My_Heart.ts <span class="tab-dot"></span></div>
+                <div class="tab"><span class="ic-dts">d.ts</span> heart.types.ts</div>
+              </div>
+              <div class="breadcrumbs">
+                <span>HEART_ENGINE</span><span>›</span><span>src</span><span>›</span><span>Shape_of_My_Heart.ts</span><span>›</span><span class="fn">ƒ reveal(heart)</span>
+              </div>
+              <div class="codelens">
+                <span class="hl">⚡ 10 references</span>
+                <span>Backstreet Boys · commit #heart2000</span>
+                <span>strict: true</span>
+              </div>
+
+              <div class="code-area" id="code-area-wrap">
+                <div id="active-bar"></div>
+                <div id="active-reflection"></div>
+                <div id="code-lines"></div>
+                <div id="floating-caret"></div>
+              </div>
+              <svg id="spark-layer" viewBox="0 0 820 500"></svg>
+              <div id="popup-layer"></div>
+            </div>
+          </div>
+
+          <div id="terminal">
+            <div class="term-tabs">
+              <span>PROBLEMS</span>
+              <span>OUTPUT</span>
+              <span class="active">TERMINAL</span>
+              <span>DEBUG CONSOLE</span>
+            </div>
+            <div class="term-body">
+              <div><span class="term-prompt">backstreet@heart:~/heart-engine (main) $</span> <span class="term-cmd">bun test Shape_of_My_Heart.ts</span></div>
+              <div class="term-ok">✓ typecheck passed · TypeScript 5.8 · strict mode</div>
+              <div class="term-ok">✓ mask.opacity === 0x00 deprecated via reveal()</div>
+              <div><span class="term-accent">♥ HeartCore/Shape of My Heart exported</span> · 96 BPM · melancholic-neon · <span class="term-ok">exit 0</span></div>
+            </div>
+          </div>
+
+          <div class="statusbar">
+            <div class="sb-group">
+              <span class="branch">⎇ main*</span>
+              <span id="sb-diag">⚠ 0  ⛔ 0</span>
+            </div>
+            <div class="sb-group">
+              <span id="sb-pos">Ln 01, Col 01</span>
+              <span>UTF-8</span>
+              <span>TypeScript</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dof-vignette"></div>
+  <svg id="fx-overlay" viewBox="0 0 720 1280" xmlns="http://www.w3.org/2000/svg">
+    <circle id="fx-shockwave" cx="360" cy="610" r="10" fill="none" stroke="#f472b6" stroke-width="3" opacity="0" />
+    <rect id="fx-flash" width="720" height="1280" fill="#fb7185" opacity="0" />
+    <rect id="fx-eclipse-dim" width="720" height="1280" fill="#020308" opacity="0" />
+  </svg>
+
+  <div id="lyric-caption"></div>
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+</div>
+
+<script>
+(() => {
+  const DURATION = 58.933333;
+  const FPS = 60;
+  const TOTAL_FRAMES = Math.round(DURATION * FPS) + 60;
+  const BPM = 96;
+  const BEAT_SEC = 60 / BPM;
+  // Measure exact monospace character advance in the live browser font!
+  const meas = document.createElement('span');
+  meas.style.cssText = 'position:absolute;visibility:hidden;font-size:16.5px;white-space:pre;';
+  meas.textContent = 'M'.repeat(40);
+  document.body.appendChild(meas);
+  const CHAR_W = meas.getBoundingClientRect().width / 40;
+  meas.remove();
+  const LINE_H = 34;
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const smootherstep = k => {
+    const x = clamp(k, 0, 1);
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  };
+
+  // RGB Hex color interpolation for ZERO-snap liquid background transitions
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbToHex(r, g, b) {
+    const h = v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0');
+    return `#${h(r)}${h(g)}${h(b)}`;
+  }
+  function lerpHex(cA, cB, k) {
+    const a = hexToRgb(cA), b = hexToRgb(cB);
+    return rgbToHex(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k));
+  }
+
+  // Deterministic wallpaper floating particles
+  const wpParticles = document.getElementById('wp-particles');
+  const PARTS = [];
+  let seed = 987654;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 64; i++) {
+    const x = rand() * 980;
+    const y = rand() * 660;
+    const r = 1.0 + rand() * 2.4;
+    const sp = 14 + rand() * 34;
+    const ph = rand() * Math.PI * 2;
+    const col = ['#38bdf8', '#f472b6', '#c084fc', '#fde047', '#34d399'][Math.floor(rand() * 5)];
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    el.setAttribute('r', r.toFixed(2));
+    el.setAttribute('fill', col);
+    wpParticles.appendChild(el);
+    PARTS.push({ el, x, y, sp, ph });
+  }
+
+  const LINES = [
+    {
+      num: '01', start: -1, end: -1,
+      tokens: [
+        ['async ', 'kw'], ['function ', 'kw'], ['reveal', 'fn'], ['(', 'op'],
+        ['heart', 'id'], [': ', 'op'], ['Soul', 'type'], ['): ', 'op'],
+        ['Promise', 'type'], ['<', 'op'], ['Shape', 'type'], ['> {', 'op']
+      ]
+    },
+    {
+      num: '02', start: 0.30, end: 3.65,
+      gutter: 'warn', diagAt: 3.15, diagType: 'warn', diagText: "⚠ Origin 'where' is null",
+      squigFrom: 28, squigTo: 44, squigType: 'squig-warn',
+      tokens: [
+        ['  ', ''], ['const ', 'kw'], ['i', 'id'], [': ', 'op'], ['Soul', 'type'],
+        [' = ', 'op'], ['dont', 'id'], ['.', 'op'], ['know', 'fn'], ['(', 'op'],
+        ['"where to start"', 'str'], [');', 'op']
+      ]
+    },
+    {
+      num: '03', start: 5.35, end: 10.05,
+      inlays: [{ afterChar: 14, text: 'to:' }],
+      shockAt: 9.85,
+      tokens: [
+        ['  ', ''], ['but', 'id'], ['.', 'op'], ['to', 'prop'], ['.', 'op'],
+        ['show', 'fn'], ['(', 'op'], ['you', 'id'], [', ', 'op'],
+        ['the', 'id'], ['.', 'op'], ['shape', 'prop'], ['.', 'op'], ['of', 'fn'],
+        ['(', 'op'], ['my.heart', 'heart-glow'], ['));', 'op']
+      ]
+    },
+    {
+      num: '04', start: 15.20, end: 19.20,
+      inlays: [{ afterChar: 25, text: ': Log[]' }],
+      diagAt: 18.85, diagType: 'blame', diagText: 'git · past · "things i\'ve done"',
+      tokens: [
+        ['  ', ''], ['im', 'id'], ['.', 'op'], ['lookinBack', 'fn'], ['.', 'op'],
+        ['on', 'prop'], ['(', 'op'], ['things', 'id'], [' => ', 'kw'],
+        ['ive', 'id'], ['.', 'op'], ['done', 'prop'], [');', 'op']
+      ]
+    },
+    {
+      num: '05', start: 20.85, end: 24.45,
+      gutter: 'err', diagAt: 24.05, diagType: 'err', diagText: "⛔ LegacyError: 'same old part' deprecated",
+      squigFrom: 20, squigTo: 39, squigType: 'squig-err',
+      glitchAt: 24.05,
+      tokens: [
+        ['  ', ''], ['i', 'id'], ['.', 'op'], ['never', 'prop'], ['.', 'op'],
+        ['wannaPlay', 'fn'], ['(', 'op'], ['"the same old part"', 'str'], [');', 'op']
+      ]
+    },
+    {
+      num: '06', start: 26.15, end: 29.05,
+      gutter: 'warn', diagAt: 28.55, diagType: 'warn', diagText: '⚠ visibility === 0x00 hides intent',
+      squigFrom: 25, squigTo: 33, squigType: 'squig-warn',
+      tokens: [
+        ['  ', ''], ['ill', 'id'], ['.', 'op'], ['keep', 'fn'], ['(', 'op'],
+        ['you', 'id'], [', ', 'op'], ['/* in */ ', 'cm'], ['the', 'id'],
+        ['.', 'op'], ['dark', 'prop'], [');', 'op']
+      ]
+    },
+    {
+      num: '07', start: 30.35, end: 33.40,
+      inlays: [{ afterChar: 17, text: 'to:' }],
+      shockAt: 33.25,
+      tokens: [
+        ['  ', ''], ['now', 'id'], ['.', 'op'], ['letMe', 'prop'], ['.', 'op'],
+        ['show', 'fn'], ['(', 'op'], ['you', 'id'], [', ', 'op'],
+        ['the', 'id'], ['.', 'op'], ['shape', 'prop'], ['.', 'op'], ['of', 'fn'],
+        ['(', 'op'], ['my.heart', 'heart-glow'], ['));', 'op']
+      ]
+    },
+    {
+      num: '08', start: 34.25, end: 37.85,
+      inlays: [{ afterChar: 28, text: ': Commit[]' }],
+      diagAt: 37.45, diagType: 'blame', diagText: 'git · audit · "uncommitted"',
+      tokens: [
+        ['  ', ''], ['lookingBack', 'fn'], ['.', 'op'], ['on', 'prop'], ['(', 'op'],
+        ['the', 'id'], ['.', 'op'], ['things', 'prop'], [' => ', 'kw'],
+        ['ive', 'id'], ['.', 'op'], ['done', 'prop'], [');', 'op']
+      ]
+    },
+    {
+      num: '09', start: 39.35, end: 42.25,
+      ghostEcho: true,
+      tokens: [
+        ['  ', ''], ['let ', 'kw'], ['i', 'id'], [': ', 'op'], ['Was', 'type'],
+        [' = ', 'op'], ['trying', 'id'], ['.', 'op'], ['toBe', 'fn'], ['(', 'op'],
+        ['"someone"', 'str'], [');', 'op']
+      ]
+    },
+    {
+      num: '10', start: 43.45, end: 47.45,
+      gutter: 'err', diagAt: 46.85, diagType: 'err', diagText: '⛔ MaskLeak: kept in dark',
+      squigFrom: 33, squigTo: 43, squigType: 'squig-err',
+      glitchAt: 46.85,
+      tokens: [
+        ['  ', ''], ['i', 'id'], ['.', 'op'], ['played', 'fn'], ['(', 'op'],
+        ['my', 'id'], ['.', 'op'], ['part', 'prop'], [') ', 'op'], ['&& ', 'kw'],
+        ['kept', 'fn'], ['(', 'op'], ['you', 'id'], [', ', 'op'],
+        ['inThe', 'id'], ['.', 'op'], ['dark', 'prop'], [');', 'op']
+      ]
+    },
+    {
+      num: '11', start: 49.35, end: 54.45,
+      gutter: 'ok', diagAt: 54.05, diagType: 'ok', diagText: '✓ resolved',
+      inlays: [{ afterChar: 24, text: 'to:' }],
+      shockAt: 54.05,
+      tokens: [
+        ['  ', ''], ['return ', 'kw'], ['now', 'id'], ['.', 'op'], ['letMe', 'prop'],
+        ['.', 'op'], ['show', 'fn'], ['(', 'op'], ['you', 'id'], [', ', 'op'],
+        ['the', 'id'], ['.', 'op'], ['shape', 'prop'], ['.', 'op'], ['of', 'fn'],
+        ['(', 'op'], ['my.heart', 'heart-glow'], ['));', 'op']
+      ]
+    }
+  ];
+
+  LINES.forEach(l => { l.fullText = l.tokens.map(t => t[0]).join(''); });
+
+  const SCENES = [
+    { id: 0, start: 0.0,  end: 5.2,  tag: '01 · ORIGIN',       c1: '#1d4ed8', c2: '#0f172a', outer: '#38bdf8', caption: "I don't know where to start..." },
+    { id: 1, start: 5.2,  end: 15.0, tag: '02 · SHAPE OF HEART', c1: '#be185d', c2: '#172554', outer: '#f472b6', caption: "But to show you the shape of my heart" },
+    { id: 2, start: 15.0, end: 20.6, tag: '03 · REWIND PAST',  c1: '#5b21b6', c2: '#0f172a', outer: '#a78bfa', caption: "I'm looking back on things I've done" },
+    { id: 3, start: 20.6, end: 26.0, tag: '04 · BREAK CYCLE',  c1: '#9f1239', c2: '#1e1b4b', outer: '#fb7185', caption: "I never wanna play the same old part" },
+    { id: 4, start: 26.0, end: 30.2, tag: '05 · IN THE DARK',  c1: '#312e81', c2: '#020617', outer: '#6366f1', caption: "I'll keep you in the dark" },
+    { id: 5, start: 30.2, end: 34.1, tag: '06 · HEARTBEAT',    c1: '#0369a1', c2: '#500724', outer: '#38bdf8', caption: "Now let me show you the shape of my heart" },
+    { id: 6, start: 34.1, end: 39.2, tag: '07 · COMMIT LOGS',  c1: '#1e40af', c2: '#3b0764', outer: '#60a5fa', caption: "Looking back on the things I've done" },
+    { id: 7, start: 39.2, end: 43.3, tag: '08 · PERSONA PRISM', c1: '#6b21a8', c2: '#0c4a6e', outer: '#c084fc', caption: "I was trying to be someone" },
+    { id: 8, start: 43.3, end: 49.2, tag: '09 · SHADOW STAGE', c1: '#881337', c2: '#09090b', outer: '#fb7185', caption: "I played my part, kept you in the dark" },
+    { id: 9, start: 49.2, end: 60.0, tag: '10 · HEART RESOLVED', c1: '#9d174d', c2: '#064e3b', outer: '#34d399', caption: "Now let me show you the shape of my heart" }
+  ];
+
+  // Musical typing progress curve (gentle ease-in/out + organic wave instead of robotic linear stepping)
+  function getFloatChars(line, t) {
+    if (line.start < 0) return line.fullText.length;
+    if (t <= line.start) return 0;
+    if (t >= line.end) return line.fullText.length;
+    const raw = (t - line.start) / (line.end - line.start);
+    // Blend linear with gentle S-curve + subtle human cadence oscillation
+    const eased = lerp(raw, smootherstep(raw), 0.35) + Math.sin(raw * Math.PI * 6) * 0.012 * Math.sin(raw * Math.PI);
+    return clamp(eased, 0, 1) * line.fullText.length;
+  }
+
+  // Estimate exact pixel X of caret inside editor-main for a given line & fractional char count
+  function getCaretX(line, floatChars) {
+    let extraPx = 0;
+    if (line.inlays) {
+      for (const inl of line.inlays) {
+        if (floatChars >= inl.afterChar + 2) {
+          extraPx += (inl.text.length * 6.3 + 15);
+        }
+      }
+    }
+    return 44 + floatChars * CHAR_W + extraPx;
+  }
+
+  // =========================================================================
+  // PRECOMPUTE CRITICALLY-DAMPED 60Hz SPRING CAMERA & CARET TRAJECTORY
+  // Zero snaps, zero teleports — true cinema momentum, banking & liquid glide!
+  // =========================================================================
+  const TRACK = new Array(TOTAL_FRAMES);
+  {
+    let camX = 240, camY = 120, camSc = 2.10, camRx = 34, camRy = 4, camRz = -1.2;
+    let vx = 0, vy = 0, vSc = 0, vRx = 0, vRy = 0, vRz = 0;
+    let caretX = 64, caretY = 40;
+    let barY = 40;
+    const dt = 1 / FPS;
+
+    for (let f = 0; f < TOTAL_FRAMES; f++) {
+      const t = f * dt;
+
+      // Active line index
+      let activeIdx = 0;
+      for (let i = 1; i < LINES.length; i++) {
+        if (t >= LINES[i].start - 0.35) activeIdx = i;
+      }
+      const line = LINES[activeIdx];
+      const fChars = getFloatChars(line, t);
+      const rawCaretX = getCaretX(line, fChars);
+      const rawCaretY = 6 + activeIdx * LINE_H;
+
+      // Silky exponential glide for floating caret & active-line highlight bar (60fps smooth!)
+      const caretAlpha = 1 - Math.exp(-26 * dt);
+      caretX += (rawCaretX - caretX) * caretAlpha;
+      caretY += (rawCaretY - caretY) * (1 - Math.exp(-16 * dt));
+      barY   += (rawCaretY - barY)   * (1 - Math.exp(-14 * dt));
+
+      // Compute ideal cinema camera target based on smooth caret position!
+      let tX, tY, tSc, tRx, tRy, tRz;
+      if (t >= 54.7) {
+        // Grand finale smooth pull-back
+        const k = smootherstep(clamp((t - 54.7) / 2.2, 0, 1));
+        tX  = lerp(-40, 0, k);
+        tY  = lerp(-165, -16, k);
+        tSc = lerp(1.85, 0.72, k);
+        tRx = lerp(30, 5, k);
+        tRy = 0;
+        tRz = 0;
+      } else {
+        // Phrase-hold breathing pull-back (10.4s -> 14.8s sustained vocal)
+        let holdPull = 0;
+        if (t >= 10.3 && t <= 14.9) {
+          holdPull = Math.sin(clamp((t - 10.3) / 4.6, 0, 1) * Math.PI) * 0.42;
+        }
+        // Keep the gliding caret centered-right in the frame (just like the reference video!)
+        // Editor center in IDE is ~540px; caretX is relative to editor-main (left offset = 158px sidebar)
+        const caretInIdeX = 158 + caretX;
+        const idealPanX = (490 - caretInIdeX) * 0.92;
+        const idealPanY = (145 - activeIdx * LINE_H);
+
+        tX  = idealPanX * (1 - holdPull * 0.65);
+        tY  = idealPanY * (1 - holdPull * 0.25);
+        // Steep macro angle matching Tiktok_7714949302124088596_1080P.mp4!
+        tSc = lerp(2.12, 1.38, holdPull);
+        tRx = lerp(35, 18, holdPull) + Math.sin(t * 0.65) * 1.8;
+        // Dynamic subtle yaw/roll that banks into the camera's horizontal motion!
+        tRy = clamp(vx * 0.018, -8, 8) + Math.sin(t * 0.5) * 1.5;
+        tRz = clamp(-vx * 0.0045, -2.5, 2.5);
+      }
+
+      // Critically-damped spring integration (smooth inertia, zero overshoot snap!)
+      const kPos = 22, dPos = 9.4; // smooth cinema gimbal feel
+      const kAng = 16, dAng = 8.0;
+      const ax = (tX - camX) * kPos - vx * dPos;
+      const ay = (tY - camY) * kPos - vy * dPos;
+      const aSc = (tSc - camSc) * kAng - vSc * dAng;
+      const aRx = (tRx - camRx) * kAng - vRx * dAng;
+      const aRy = (tRy - camRy) * kAng - vRy * dAng;
+      const aRz = (tRz - camRz) * kAng - vRz * dAng;
+
+      vx  += ax  * dt; camX  += vx  * dt;
+      vy  += ay  * dt; camY  += vy  * dt;
+      vSc += aSc * dt; camSc += vSc * dt;
+      vRx += aRx * dt; camRx += vRx * dt;
+      vRy += aRy * dt; camRy += vRy * dt;
+      vRz += aRz * dt; camRz += vRz * dt;
+
+      TRACK[f] = [camX, camY, camSc, camRx, camRy, camRz, caretX, caretY, barY];
+    }
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Smooth per-character 60fps typing renderer (last 3 newly typed chars animate smoothly in!)
+  function renderLineHtml(line, floatChars, t, isReflection) {
+    let html = '';
+    let pos = 0;
+    const totalVis = Math.ceil(floatChars);
+    const squigActive = line.diagAt && t >= line.diagAt;
+    const isGlitching = line.glitchAt && t >= line.glitchAt && t <= line.glitchAt + 0.35;
+
+    for (const [text, cls] of line.tokens) {
+      if (pos >= totalVis) break;
+      const take = Math.min(text.length, totalVis - pos);
+      const sub = text.slice(0, take);
+
+      let extra = '';
+      if (!isReflection && squigActive && line.squigFrom !== undefined && pos + take > line.squigFrom && pos < line.squigTo) {
+        extra += ' ' + line.squigType;
+      }
+      if (isGlitching) extra += ' glitch-jolt';
+      if (line.ghostEcho && cls === 'str') extra += ' ghost-echo';
+
+      let rendered = '';
+      for (let i = 0; i < sub.length; i++) {
+        const gIdx = pos + i;
+        if (line.inlays && !isReflection) {
+          for (const inl of line.inlays) {
+            if (inl.afterChar === gIdx && floatChars >= gIdx + 2) {
+              const inlOp = smootherstep(clamp((floatChars - (gIdx + 2)) / 2.0, 0, 1));
+              rendered += `<span class="inlay" style="opacity:${inlOp.toFixed(3)}">${escapeHtml(inl.text)}</span>`;
+            }
+          }
+        }
+        const ch = escapeHtml(sub[i]);
+        const age = floatChars - gIdx; // 0..1+ continuous character age!
+        if (line.start >= 0 && age < 2.2) {
+          const p = smootherstep(clamp(age / 1.4, 0, 1));
+          const dy = (1 - p) * 5.0;
+          const dz = (1 - p) * -14;
+          const sc = 0.86 + p * 0.14;
+          const glowBoost = (1 - p) * 0.9;
+          const style = `opacity:${p.toFixed(3)};transform:translate3d(0,${dy.toFixed(2)}px,${dz.toFixed(2)}px) scale(${sc.toFixed(3)});${glowBoost > 0.1 ? `filter:brightness(${(1 + glowBoost * 0.9).toFixed(2)});` : ''}`;
+          rendered += `<span class="ch-new" style="${style}">${ch}</span>`;
+        } else {
+          rendered += ch;
+        }
+      }
+
+      html += (cls || extra) ? `<span class="${cls}${extra}">${rendered}</span>` : rendered;
+      pos += take;
+    }
+
+    let out = `<span class="code-text">${html}</span>`;
+    if (!isReflection && line.diagAt && t >= line.diagAt) {
+      const op = smootherstep(clamp((t - line.diagAt) / 0.35, 0, 1));
+      const dx = (1 - op) * 14;
+      out += `<span class="diag ${line.diagType}" style="opacity:${op.toFixed(3)};transform:translateX(${dx.toFixed(1)}px)">${escapeHtml(line.diagText)}</span>`;
+    }
+    return out;
+  }
+
+  const codeLinesEl = document.getElementById('code-lines');
+  const activeBarEl = document.getElementById('active-bar');
+  const activeReflEl = document.getElementById('active-reflection');
+  const floatingCaretEl = document.getElementById('floating-caret');
+  const sparkLayer = document.getElementById('spark-layer');
+  const popupLayer = document.getElementById('popup-layer');
+  const cameraRig = document.getElementById('camera-rig');
+  const terminal = document.getElementById('terminal');
+  const scenePill = document.getElementById('scene-pill');
+  const lyricCaption = document.getElementById('lyric-caption');
+  const progressBar = document.getElementById('progress-bar');
+  const sbPos = document.getElementById('sb-pos');
+  const sbDiag = document.getElementById('sb-diag');
+  const songDot = document.getElementById('song-dot');
+  const outerAuraC = document.getElementById('outer-aura-c');
+  const wpC1 = document.getElementById('wp-c1');
+  const wpC2 = document.getElementById('wp-c2');
+  const fxShock = document.getElementById('fx-shockwave');
+  const fxFlash = document.getElementById('fx-flash');
+  const fxDim = document.getElementById('fx-eclipse-dim');
+
+  function renderSparks(cx, cy, t, isTyping) {
+    if (!isTyping || t > 54.6) { sparkLayer.innerHTML = ''; return; }
+    let out = '';
+    for (let k = 0; k < 8; k++) {
+      const ang = (k * 0.95 + t * 8.2) % (Math.PI * 2);
+      const life = ((t * 4.8 + k * 0.19) % 1);
+      const dist = 5 + smootherstep(life) * 38;
+      const sx = cx + Math.cos(ang) * dist;
+      const sy = cy + 92 + Math.sin(ang) * dist - life * 14;
+      const r = (1 - life) * 2.5;
+      const op = (1 - life) * 0.88;
+      const col = k % 2 === 0 ? '#fde047' : '#38bdf8';
+      out += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${r.toFixed(2)}" fill="${col}" opacity="${op.toFixed(2)}" />`;
+    }
+    sparkLayer.innerHTML = out;
+  }
+
+  function renderPopups(t) {
+    let html = '';
+    if (t >= 1.85 && t <= 3.55) {
+      const op = smootherstep(clamp(Math.min((t - 1.85) / 0.25, (3.55 - t) / 0.28), 0, 1));
+      const dy = (1 - op) * 8;
+      html += `
+        <div class="ac-box" style="left: 270px; top: 184px; opacity:${op.toFixed(3)}; transform:translateY(${dy.toFixed(1)}px)">
+          <div class="ac-row sel"><span class="left"><span class="str">"where to start"</span></span><span class="tag">Origin | null</span></div>
+          <div class="ac-row"><span class="left"><span class="fn">ƒ know</span></span><span class="tag">(origin: Point) => void</span></div>
+          <div class="ac-row"><span class="left"><span class="type">◈ Soul</span></span><span class="tag">interface HeartCore</span></div>
+          <div class="ac-foot"><span>TS Language Server</span><span>Tab accept</span></div>
+        </div>`;
+    }
+    if (t >= 9.6 && t <= 14.3) {
+      const op = smootherstep(clamp(Math.min((t - 9.6) / 0.35, (14.3 - t) / 0.45), 0, 1));
+      html += `
+        <div class="hover-box" style="left: 72px; top: 44px; opacity:${op.toFixed(3)}">
+          <div class="hover-sig"><span class="kw">async</span> <span class="fn">show</span>(to: <span class="type">Soul</span>, shape: <span class="type">HeartGeometry</span>): <span class="type">Promise&lt;Truth&gt;</span></div>
+          <div class="hover-doc">Reveals the true shape hidden behind silence.</div>
+        </div>`;
+    }
+    if (t >= 31.9 && t <= 33.35) {
+      const op = smootherstep(clamp(Math.min((t - 31.9) / 0.22, (33.35 - t) / 0.24), 0, 1));
+      html += `
+        <div class="ac-box" style="left: 290px; top: 348px; opacity:${op.toFixed(3)}">
+          <div class="ac-row sel"><span class="left"><span class="heart-glow">the.shape.of(my.heart)</span></span><span class="tag">HeartGeometry</span></div>
+          <div class="ac-row"><span class="left"><span class="fn">ƒ show</span></span><span class="tag">(you, shape)</span></div>
+          <div class="ac-row"><span class="left"><span class="prop">◈ my.heart</span></span><span class="tag">Readonly&lt;Core&gt;</span></div>
+          <div class="ac-foot"><span>TS Language Server</span><span>Tab accept</span></div>
+        </div>`;
+    }
+    if (t >= 40.35 && t <= 42.05) {
+      const op = smootherstep(clamp(Math.min((t - 40.35) / 0.24, (42.05 - t) / 0.26), 0, 1));
+      html += `
+        <div class="ac-box" style="left: 290px; top: 414px; opacity:${op.toFixed(3)}">
+          <div class="ac-row sel"><span class="left"><span class="str">"someone"</span></span><span class="tag">PersonaMask</span></div>
+          <div class="ac-row"><span class="left"><span class="str">"myself"</span></span><span class="tag">AuthenticSelf</span></div>
+          <div class="ac-row"><span class="left"><span class="type">◈ Was</span></span><span class="tag">type State</span></div>
+          <div class="ac-foot"><span>TS Language Server</span><span>Tab accept</span></div>
+        </div>`;
+    }
+    popupLayer.innerHTML = html;
+  }
+
+  // Liquid 1.6s smootherstep cross-dissolve + RGB color interpolation for wallpaper!
+  function updateWallpaperAndFX(t) {
+    const beatPhase = (t % BEAT_SEC) / BEAT_SEC;
+    const beatEnv = Math.pow(1 - beatPhase, 3.0);
+    const beatAmp = t >= 15.0 ? 1.0 : 0.45;
+    const pulse = beatEnv * beatAmp;
+
+    songDot.style.transform = `scale(${(1 + pulse * 0.42).toFixed(3)})`;
+
+    for (let i = 0; i < PARTS.length; i++) {
+      const p = PARTS[i];
+      const y = ((p.y - t * p.sp) % 660 + 660) % 660;
+      const x = p.x + Math.sin(t * 0.9 + p.ph) * 14;
+      const op = 0.22 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.5 + p.ph));
+      p.el.setAttribute('cx', x.toFixed(1));
+      p.el.setAttribute('cy', y.toFixed(1));
+      p.el.setAttribute('opacity', op.toFixed(3));
+    }
+
+    // Smooth 1.6s overlap crossfade + subtle scale-bloom per SVG scene
+    const FADE = 1.6;
+    let curIdx = 0;
+    for (let i = 0; i < SCENES.length; i++) {
+      const sc = SCENES[i];
+      if (t >= sc.start && t < sc.end) curIdx = i;
+      const fIn = smootherstep((t - (sc.start - FADE * 0.5)) / FADE);
+      const fOut = i === SCENES.length - 1 ? 1 : smootherstep(((sc.end + FADE * 0.5) - t) / FADE);
+      const op = Math.min(fIn, fOut);
+      const g = document.getElementById(`wp-scene-${sc.id}`);
+      if (g) {
+        g.setAttribute('opacity', op.toFixed(3));
+        // Gentle zoom-in bloom on enter, gentle drift-out on exit
+        const scMorph = 0.92 + fIn * 0.08 + (1 - fOut) * 0.06;
+        g.setAttribute('transform', `translate(490, 330) scale(${scMorph.toFixed(4)}) translate(-490, -330)`);
+      }
+    }
+
+    // Smooth RGB color blending across scene boundaries (ZERO color snap!)
+    const curSc = SCENES[curIdx];
+    let c1 = curSc.c1, c2 = curSc.c2, outer = curSc.outer;
+    if (curIdx > 0 && t < curSc.start + FADE * 0.5) {
+      const prev = SCENES[curIdx - 1];
+      const k = smootherstep((t - (curSc.start - FADE * 0.5)) / FADE);
+      c1 = lerpHex(prev.c1, curSc.c1, k);
+      c2 = lerpHex(prev.c2, curSc.c2, k);
+      outer = lerpHex(prev.outer, curSc.outer, k);
+    } else if (curIdx < SCENES.length - 1 && t > curSc.end - FADE * 0.5) {
+      const next = SCENES[curIdx + 1];
+      const k = smootherstep((t - (curSc.end - FADE * 0.5)) / FADE);
+      c1 = lerpHex(curSc.c1, next.c1, k);
+      c2 = lerpHex(curSc.c2, next.c2, k);
+      outer = lerpHex(curSc.outer, next.outer, k);
+    }
+
+    wpC1.setAttribute('stop-color', c1);
+    wpC2.setAttribute('stop-color', c2);
+    outerAuraC.setAttribute('stop-color', outer);
+    scenePill.textContent = curSc.tag;
+
+    // Smooth caption crossfade
+    const capFadeIn = smootherstep((t - curSc.start) / 0.4);
+    const capFadeOut = curIdx === SCENES.length - 1 ? 1 : smootherstep((curSc.end - t) / 0.4);
+    lyricCaption.textContent = curSc.caption;
+    lyricCaption.style.opacity = Math.min(capFadeIn, capFadeOut).toFixed(3);
+
+    // Per-scene animated SVG details
+    document.getElementById('w0-needle').setAttribute('transform', `rotate(${(Math.sin(t * 2.3) * 58 + Math.sin(t * 5.1) * 14).toFixed(2)})`);
+    document.getElementById('w0-ring').setAttribute('transform', `rotate(${(t * 14).toFixed(1)})`);
+
+    const hs1 = 1 + pulse * 0.13 + Math.sin(t * 2.4) * 0.03;
+    document.getElementById('w1-heart').setAttribute('transform', `translate(565, 290) scale(${hs1.toFixed(3)})`);
+    const sr1 = 135 + ((t * 88) % 140);
+    document.getElementById('w1-sonar').setAttribute('r', sr1.toFixed(1));
+    document.getElementById('w1-sonar').setAttribute('opacity', clamp(1 - (sr1 - 135) / 140, 0, 0.75).toFixed(3));
+    const w1e = document.getElementById('w1-ecg');
+    w1e.setAttribute('stroke-dasharray', '1100');
+    w1e.setAttribute('stroke-dashoffset', (1100 - ((t - 5.0) * 340) % 1100).toFixed(1));
+
+    document.getElementById('w2-min').setAttribute('transform', `rotate(${(-t * 155).toFixed(1)})`);
+    document.getElementById('w2-hr').setAttribute('transform', `rotate(${(-t * 38).toFixed(1)})`);
+    document.getElementById('w2-scan').setAttribute('y', (((t - 15.0) * 190) % 660).toFixed(1));
+
+    const s3p = clamp((t - 20.6) / 5.4, 0, 1);
+    const d3 = s3p * 48 + pulse * 12;
+    document.getElementById('w3-s1').setAttribute('transform', `translate(${(-d3).toFixed(1)}, ${(-d3 * 0.8).toFixed(1)}) rotate(${(-s3p * 50).toFixed(1)})`);
+    document.getElementById('w3-s2').setAttribute('transform', `translate(${(d3).toFixed(1)}, ${(-d3 * 0.7).toFixed(1)}) rotate(${(s3p * 55).toFixed(1)})`);
+    document.getElementById('w3-s3').setAttribute('transform', `translate(${(-d3 * 0.9).toFixed(1)}, ${(d3).toFixed(1)}) rotate(${(-s3p * 42).toFixed(1)})`);
+    document.getElementById('w3-s4').setAttribute('transform', `translate(${(d3 * 0.9).toFixed(1)}, ${(d3).toFixed(1)}) rotate(${(s3p * 48).toFixed(1)})`);
+
+    const s4p = clamp((t - 26.0) / 4.2, 0, 1);
+    document.getElementById('w4-moon').setAttribute('cx', (44 - s4p * 36).toFixed(1));
+    document.getElementById('w4-w1').setAttribute('transform', `translate(${(Math.sin(t * 1.5) * 28).toFixed(1)}, 0)`);
+    document.getElementById('w4-w2').setAttribute('transform', `translate(${(-Math.sin(t * 1.2) * 32).toFixed(1)}, 0)`);
+
+    const hs5 = 1.03 + pulse * 0.16;
+    document.getElementById('w5-heart').setAttribute('transform', `translate(565, 310) scale(${hs5.toFixed(3)})`);
+    const w5e = document.getElementById('w5-ecg');
+    w5e.setAttribute('stroke-dasharray', '1300');
+    w5e.setAttribute('stroke-dashoffset', (1300 - ((t - 30.0) * 420) % 1300).toFixed(1));
+
+    document.getElementById('w7-inner').setAttribute('transform', `rotate(${(Math.sin(t * 2.0) * 24).toFixed(2)})`);
+
+    const hs9 = 1.04 + pulse * 0.16;
+    document.getElementById('w9-heart').setAttribute('transform', `translate(565, 315) scale(${hs9.toFixed(3)})`);
+    document.getElementById('w9-rays').setAttribute('transform', `translate(565, 315) rotate(${(Math.sin(t * 0.85) * 14).toFixed(2)}) scale(${(1 + pulse * 0.14).toFixed(3)})`);
+    const sr9 = 160 + ((t * 95) % 150);
+    document.getElementById('w9-sonar').setAttribute('r', sr9.toFixed(1));
+    document.getElementById('w9-sonar').setAttribute('opacity', clamp(1 - (sr9 - 160) / 150, 0, 0.8).toFixed(3));
+    const w9e = document.getElementById('w9-ecg');
+    w9e.setAttribute('stroke-dasharray', '1350');
+    w9e.setAttribute('stroke-dashoffset', (1350 - ((t - 49.0) * 440) % 1350).toFixed(1));
+
+    // Per-lyric Screen FX: Heart Shockwave Rings
+    let shockOp = 0, shockR = 10, shockCol = '#f472b6';
+    for (const st of [9.85, 33.25, 54.05]) {
+      if (t >= st && t <= st + 1.15) {
+        const p = (t - st) / 1.15;
+        shockR = 30 + smootherstep(p) * 460;
+        shockOp = (1 - p) * 0.72;
+        shockCol = st > 50 ? '#34d399' : '#f472b6';
+      }
+    }
+    fxShock.setAttribute('r', shockR.toFixed(1));
+    fxShock.setAttribute('opacity', shockOp.toFixed(3));
+    fxShock.setAttribute('stroke', shockCol);
+
+    // Per-lyric Red Error Flash
+    let flashOp = 0;
+    for (const gt of [24.05, 46.85]) {
+      if (t >= gt && t <= gt + 0.38) {
+        flashOp = (1 - (t - gt) / 0.38) * 0.22;
+      }
+    }
+    fxFlash.setAttribute('opacity', flashOp.toFixed(3));
+
+    // Eclipse Dimming
+    let dimOp = 0;
+    if (t >= 26.5 && t <= 29.8) {
+      dimOp = Math.sin(clamp((t - 26.5) / 3.3, 0, 1) * Math.PI) * 0.28;
+    }
+    fxDim.setAttribute('opacity', dimOp.toFixed(3));
+  }
+
+  window.renderFrame = function(t) {
+    progressBar.style.width = `${clamp((t / DURATION) * 100, 0, 100).toFixed(2)}%`;
+
+    updateWallpaperAndFX(t);
+
+    const fIdx = clamp(Math.round(t * FPS), 0, TOTAL_FRAMES - 1);
+    const [camX, camY, camSc, camRx, camRy, camRz, caretX, caretY, barY] = TRACK[fIdx];
+
+    let activeIdx = 0;
+    for (let i = 1; i < LINES.length; i++) {
+      if (t >= LINES[i].start - 0.35) activeIdx = i;
+    }
+
+    let linesHtml = '';
+    let activeFChars = 0;
+    let isTyping = false;
+    let warns = 0, errs = 0;
+
+    // Compute smooth 3D pop-out lift Z per line (elevates active lyric line + 5-layer 3D extrusion!)
+    const finaleRelax = t >= 54.8 ? smootherstep(clamp((t - 54.8) / 1.6, 0, 1)) : 0;
+    let activeLiftZ = 0;
+
+    for (let i = 0; i < LINES.length; i++) {
+      const l = LINES[i];
+      if (i > 0 && t < l.start - 0.35) continue;
+      const fChars = getFloatChars(l, t);
+      const isActive = (i === activeIdx);
+      if (isActive) {
+        activeFChars = fChars;
+        isTyping = (i > 0 && t >= l.start && t <= l.end);
+      }
+      if (l.diagAt && t >= l.diagAt) {
+        if (l.diagType === 'warn') warns++;
+        if (l.diagType === 'err') errs++;
+      }
+
+      // Smooth 3D elevation Z (active line lifts +18px and tilts slightly upright toward camera!)
+      let liftZ = 2;
+      let liftTilt = 0;
+      if (i > 0) {
+        const liftIn = smootherstep(clamp((t - (l.start - 0.35)) / 0.55, 0, 1));
+        const nextStart = (i + 1 < LINES.length) ? LINES[i + 1].start - 0.35 : 54.8;
+        const settleOut = smootherstep(clamp((t - nextStart) / 0.65, 0, 1));
+        const activeAmt = liftIn * (1 - settleOut) * (1 - finaleRelax);
+        liftZ = 2 + activeAmt * 16;
+        liftTilt = -activeAmt * 14; // stands slightly upright out of the tilted floor!
+      }
+      if (isActive) activeLiftZ = liftZ;
+
+      const gClass = (l.gutter && l.diagAt && t >= l.diagAt) ? l.gutter : '';
+      const frontHtml = renderLineHtml(l, fChars, t, false);
+
+      // Build crisp 6-layer 3D Z-extrusion stack + floor cast shadow when elevated
+      let contentBlock = frontHtml;
+      if (liftZ > 4.5 && fChars > 0) {
+        const extDepth = clamp((liftZ - 2) / 16, 0, 1);
+        const shadowZ = -(liftZ - 1);
+        const shadowY = 6 + liftZ * 0.45;
+        contentBlock = `
+          <span class="extrude-stack">
+            <span class="extrude-shadow" style="transform:translate3d(0, ${shadowY.toFixed(1)}px, ${shadowZ.toFixed(1)}px);opacity:${(0.78 * extDepth).toFixed(3)}">${frontHtml}</span>
+            <span class="extrude-layer extrude-wall" style="transform:translateZ(${(-9.0 * extDepth).toFixed(2)}px);opacity:0.55">${frontHtml}</span>
+            <span class="extrude-layer extrude-wall" style="transform:translateZ(${(-7.5 * extDepth).toFixed(2)}px);opacity:0.68">${frontHtml}</span>
+            <span class="extrude-layer extrude-wall" style="transform:translateZ(${(-6.0 * extDepth).toFixed(2)}px);opacity:0.78">${frontHtml}</span>
+            <span class="extrude-layer extrude-wall" style="transform:translateZ(${(-4.5 * extDepth).toFixed(2)}px);opacity:0.86">${frontHtml}</span>
+            <span class="extrude-layer extrude-wall" style="transform:translateZ(${(-3.0 * extDepth).toFixed(2)}px);opacity:0.92">${frontHtml}</span>
+            <span class="extrude-layer extrude-wall" style="transform:translateZ(${(-1.5 * extDepth).toFixed(2)}px);opacity:0.97">${frontHtml}</span>
+            <span class="extrude-front">${frontHtml}</span>
+          </span>`;
+      }
+
+      linesHtml += `
+        <div class="code-line-wrap" data-line="${i}" style="transform:translateZ(${liftZ.toFixed(2)}px) rotateX(${liftTilt.toFixed(2)}deg)">
+          <div class="code-line">
+            <span class="gutter-dot ${gClass}"></span>
+            <span class="ln ${isActive && t < 55.0 ? 'active' : ''}">${l.num}</span>
+            <span class="code-content">${contentBlock}</span>
+          </div>
+        </div>`;
+    }
+
+    codeLinesEl.innerHTML = linesHtml;
+
+    // Measure exact live pixel tip of the active line's typed text (sub-pixel accurate!)
+    const activeTextEl = codeLinesEl.querySelector(`.code-line-wrap[data-line="${activeIdx}"] .extrude-front .code-text`)
+                      || codeLinesEl.querySelector(`.code-line-wrap[data-line="${activeIdx}"] .code-text`);
+    const frac = activeFChars - Math.floor(activeFChars);
+    const exactCaretX = activeTextEl ? (44 + activeTextEl.offsetWidth - (1 - frac) * CHAR_W * (isTyping ? 1 : 0)) : caretX;
+
+    // Smooth gliding active-line highlight bar, mirrored glass reflection & 3D floating caret
+    const showActive = t < 55.0;
+    const activeFade = showActive ? 1 : smootherstep(clamp((55.5 - t) / 0.5, 0, 1));
+    activeBarEl.style.top = `${barY.toFixed(2)}px`;
+    activeBarEl.style.opacity = activeFade.toFixed(3);
+
+    activeReflEl.style.top = `${(barY + 29).toFixed(2)}px`;
+    activeReflEl.style.opacity = (activeFade * 0.30).toFixed(3);
+    activeReflEl.innerHTML = `<span class="ln"></span><span class="code-content">${renderLineHtml(LINES[activeIdx], activeFChars, t, true)}</span>`;
+
+    const caretBlink = isTyping ? 1 : (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 7.5)));
+    floatingCaretEl.style.left = `${exactCaretX.toFixed(2)}px`;
+    floatingCaretEl.style.top = `${(caretY + 5.5).toFixed(2)}px`;
+    floatingCaretEl.style.transform = `translateZ(${(activeLiftZ + 2).toFixed(2)}px)`;
+    floatingCaretEl.style.opacity = (activeFade * caretBlink).toFixed(3);
+
+    sbPos.textContent = `Ln ${LINES[activeIdx].num}, Col ${String(Math.floor(activeFChars) + 1).padStart(2, '0')}`;
+    sbDiag.textContent = t >= 54.05 ? `✓ resolved · 0 errors` : `⚠ ${warns}  ⛔ ${errs}`;
+
+    renderSparks(exactCaretX, caretY, t, isTyping);
+    renderPopups(t);
+
+    const termP = smootherstep(clamp((t - 54.8) / 1.3, 0, 1));
+    terminal.style.height = `${(termP * 116).toFixed(1)}px`;
+    terminal.style.opacity = termP.toFixed(3);
+
+    // Subtle micro-shake on error glitches only
+    let shakeX = 0, shakeY = 0;
+    for (const gt of [24.05, 46.85]) {
+      if (t >= gt && t <= gt + 0.30) {
+        const amp = (1 - (t - gt) / 0.30) * 10;
+        shakeX = Math.sin(t * 95) * amp;
+        shakeY = Math.cos(t * 110) * amp * 0.5;
+      }
+    }
+
+    const driftX = Math.sin(t * 0.75) * 2.5;
+    const driftY = Math.cos(t * 0.60) * 2.0;
+    cameraRig.style.transform =
+      `translate3d(${(camX + driftX + shakeX).toFixed(2)}px, ${(camY + driftY + shakeY).toFixed(2)}px, 0px) ` +
+      `scale(${camSc.toFixed(4)}) ` +
+      `rotateX(${camRx.toFixed(2)}deg) rotateY(${camRy.toFixed(2)}deg) rotateZ(${camRz.toFixed(2)}deg)`;
+  };
+
+  window.renderFrame(0);
+})();
+</script>
+</body>
+</html>
